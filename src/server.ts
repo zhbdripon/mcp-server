@@ -7,9 +7,9 @@ const server = new McpServer({
   name: "test",
   version: "1.0.0",
   capabilities: {
-    resources: {},
-    tools: {},
-    prompt: {},
+    resources: true,
+    tools: true,
+    prompts: true,
   },
 });
 
@@ -22,6 +22,23 @@ const userSchema = z.object({
 
 type User = z.infer<typeof userSchema>;
 
+async function createUser(user: User) {
+  const users = await import("./data/users.json", {
+    with: { type: "json" },
+  }).then((m) => m.default);
+
+  const id = users.length + 1;
+  users.push({
+    id,
+    ...user,
+  });
+
+  fs.writeFile("./src/data/users.json", JSON.stringify(users, null, 2));
+
+  return id;
+}
+
+// MCP tool example
 server.tool(
   "create-user",
   "Create a new user in the database",
@@ -50,21 +67,53 @@ server.tool(
   }
 );
 
-async function createUser(user: User) {
-  const users = await import("./data/users.json", {
-    with: { type: "json" },
-  }).then((m) => m.default);
+// MCP resource example
+server.resource(
+  "users",
+  "users://all",
+  {
+    description: "Get all user for users database",
+    title: "Users",
+    mimeType: "application/json",
+  },
+  async (uri) => {
+    const users = await import("./data/users.json", {
+      with: { type: "json" },
+    }).then((m) => m.default);
 
-  const id = users.length + 1;
-  users.push({
-    id,
-    ...user,
-  });
+    return {
+      contents: [
+        {
+          uri: uri.href,
+          text: JSON.stringify(users),
+          mimeType: "application/json",
+        },
+      ],
+    };
+  }
+);
 
-  fs.writeFile("./src/data/users.json", JSON.stringify(users, null, 2));
-
-  return id;
-}
+// MCP prompt
+server.prompt(
+  "generate-fake-user",
+  "Generate a fake user based on name",
+  {
+    name: z.string(),
+  },
+  ({ name }) => {
+    return {
+      messages: [
+        {
+          role: "user",
+          content: {
+            type: "text",
+            text: `Generate a fake user with name ${name}. The user should have a realistic email, address, and phone number`,
+          },
+        },
+      ],
+    };
+  }
+);
 
 async function main() {
   const transport = new StdioServerTransport();
