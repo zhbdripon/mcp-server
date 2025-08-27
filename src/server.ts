@@ -2,14 +2,15 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
 import fs from "node:fs/promises";
+import { CreateMessageResultSchema } from "@modelcontextprotocol/sdk/types.js";
 
 const server = new McpServer({
   name: "test",
   version: "1.0.0",
   capabilities: {
-    resources: true,
-    tools: true,
-    prompts: true,
+    resources: {},
+    tools: {},
+    prompts: {},
   },
 });
 
@@ -33,7 +34,7 @@ async function createUser(user: User) {
     ...user,
   });
 
-  fs.writeFile("./src/data/users.json", JSON.stringify(users, null, 2));
+  await fs.writeFile("./src/data/users.json", JSON.stringify(users, null, 2));
 
   return id;
 }
@@ -94,24 +95,85 @@ server.resource(
 );
 
 // MCP prompt
-server.prompt(
-  "generate-fake-user",
-  "Generate a fake user based on name",
+// server.prompt(
+//   "generate-fake-user",
+//   "Generate a fake user based on name",
+//   {
+//     name: z.string(),
+//   },
+//   ({ name }) => {
+//     return {
+//       messages: [
+//         {
+//           role: "user",
+//           content: {
+//             type: "text",
+//             text: `Generate a fake user with name ${name}. The user should have a realistic email, address, and phone number`,
+//           },
+//         },
+//       ],
+//     };
+//   }
+// );
+
+// MCP sampling
+server.tool(
+  "create-random-user",
+  "Create a random user with fake data",
   {
-    name: z.string(),
+    title: "Create Random User",
+    readOnlyHint: false,
+    destructiveHint: false,
+    idempotentHint: false,
+    openWorldHint: true,
   },
-  ({ name }) => {
-    return {
-      messages: [
-        {
-          role: "user",
-          content: {
-            type: "text",
-            text: `Generate a fake user with name ${name}. The user should have a realistic email, address, and phone number`,
-          },
+  async () => {
+    const res = await server.server.request(
+      {
+        method: "sampling/createMessage",
+        params: {
+          messages: [
+            {
+              role: "user",
+              content: {
+                type: "text",
+                text: "Generate a fake user data. The user should have realistic name, email, address and phone number. Return this data as JSON object with no other text or formatter so it can be used as JSON.parse",
+              },
+            },
+          ],
+          maxTokens: 1024,
         },
-      ],
-    };
+      },
+      CreateMessageResultSchema
+    );
+
+    if (res.content.type !== "text") {
+      return {
+        content: [{ type: "text", text: "1Failed to generate user data" }],
+      };
+    }
+
+    try {
+      const fakeUser = JSON.parse(
+        res.content.text
+          .trim()
+          .replace(/^```json/, "")
+          .replace(/```$/, "")
+          .trim()
+      );
+
+      const id = await createUser(fakeUser);
+
+      return {
+        content: [
+          { type: "text", text: `User with id ${id} has been created` },
+        ],
+      };
+    } catch {
+      return {
+        content: [{ type: "text", text: "2Failed to generate user data" }],
+      };
+    }
   }
 );
 
