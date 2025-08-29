@@ -95,26 +95,26 @@ server.resource(
 );
 
 // MCP prompt
-// server.prompt(
-//   "generate-fake-user",
-//   "Generate a fake user based on name",
-//   {
-//     name: z.string(),
-//   },
-//   ({ name }) => {
-//     return {
-//       messages: [
-//         {
-//           role: "user",
-//           content: {
-//             type: "text",
-//             text: `Generate a fake user with name ${name}. The user should have a realistic email, address, and phone number`,
-//           },
-//         },
-//       ],
-//     };
-//   }
-// );
+server.prompt(
+  "generate-fake-user",
+  "Generate a fake user based on name",
+  {
+    name: z.string(),
+  },
+  ({ name }) => {
+    return {
+      messages: [
+        {
+          role: "user",
+          content: {
+            type: "text",
+            text: `Generate a fake user with name ${name}. The user should have a realistic email, address, and phone number`,
+          },
+        },
+      ],
+    };
+  }
+);
 
 // MCP sampling
 server.tool(
